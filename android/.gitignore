@@ -4,3 +4,8 @@
 /gradlew
 /gradlew.bat
 /gradle/wrapper/gradle-wrapper.jar
+
+# Never commit Android signing credentials
+key.properties
+*.jks
+*.keystore
