@@ -14,7 +14,7 @@ cd functions
 npm install
 npm run lint
 cd ..
-firebase deploy --only firestore:rules,functions
+firebase deploy --project yt-mutual --only firestore:rules,functions
 ```
 
 ## Assign administrator access
