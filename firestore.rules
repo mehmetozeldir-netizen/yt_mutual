@@ -9,7 +9,7 @@ service cloud.firestore {
       allow create: if isOwner(uid)
         && request.resource.data.uid == uid
         && request.resource.data.points == 0
-        && !('role' in request.resource.data);
+        && request.resource.data.keys().hasOnly(['uid','email','displayName','points','createdAt']);
       allow read: if isOwner(uid) || isAdmin();
       allow update: if isOwner(uid)
         && request.resource.data.uid == resource.data.uid
@@ -17,6 +17,18 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['displayName', 'photoUrl', 'updatedAt']);
       allow delete: if false;
+
+      match /notifications/{notificationId} {
+        allow read: if isOwner(uid);
+        allow update: if isOwner(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt']);
+        allow create, delete: if false;
+      }
+
+      match /walletTransactions/{transactionId} {
+        allow read: if isOwner(uid);
+        allow create, update, delete: if false;
+      }
     }
 
     match /campaigns/{campaignId} {
