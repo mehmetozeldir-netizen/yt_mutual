@@ -9,7 +9,7 @@ service cloud.firestore {
       allow create: if isOwner(uid)
         && request.resource.data.uid == uid
         && request.resource.data.points == 0
-        && request.resource.data.keys().hasOnly(['uid','email','displayName','points','createdAt']);
+        && request.resource.data.keys().hasOnly(['uid','email','displayName','photoUrl','points','createdAt']);
       allow read: if isOwner(uid) || isAdmin();
       allow update: if isOwner(uid)
         && request.resource.data.uid == resource.data.uid
