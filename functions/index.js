@@ -6,9 +6,11 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 initializeApp();
 const db = getFirestore();
 
-async function notify(uid, title, body, metadata = {}) {
+async function notify(uid, title, body, metadata = {}, notificationId) {
   if (!uid) return;
-  await db.collection("users").doc(uid).collection("notifications").add({
+  const notifications = db.collection("users").doc(uid).collection("notifications");
+  const notificationRef = notificationId ? notifications.doc(notificationId) : notifications.doc();
+  await notificationRef.set({
     title,
     body,
     ...metadata,
@@ -23,7 +25,7 @@ exports.notifyCampaignSubmitted = onDocumentCreated("campaigns/{campaignId}", as
   if (!campaign) return;
   await notify(campaign.ownerUid, "İçeriğin incelemeye alındı",
     "Gönderin yönetici kontrolünden sonra keşfet ekranında yayınlanacak.",
-    { type: "campaign_submitted", campaignId: event.params.campaignId });
+    { type: "campaign_submitted", campaignId: event.params.campaignId }, "campaign_submitted_" + event.params.campaignId);
 });
 
 // Award a small, idempotent creator contribution bonus only after moderation approval.
@@ -54,11 +56,11 @@ exports.handleCampaignModeration = onDocumentUpdated("campaigns/{campaignId}", a
     });
     await notify(after.ownerUid, "İçeriğin yayınlandı",
       "İçeriğin onaylandı. İçerik katkısı için 5 puan cüzdanına eklendi.",
-      { type: "campaign_approved", campaignId });
+      { type: "campaign_approved", campaignId }, "campaign_approved_" + campaignId);
   } else if (after.ownerUid) {
     await notify(after.ownerUid, "İçeriğin onaylanmadı",
       after.moderationNote || "Gönderin yayın kurallarına uygun bulunmadı. Düzenleyip yeniden gönderebilirsin.",
-      { type: "campaign_rejected", campaignId });
+      { type: "campaign_rejected", campaignId }, "campaign_rejected_" + campaignId);
   }
 });
 
