@@ -95,6 +95,11 @@ jobs:
           test -f android/app/google-services.json
           grep -q '"package_name": "com.mycompany.ytmutual"' android/app/google-services.json
 
+      - name: Validate trusted backend JavaScript
+        run: |
+          node --check functions/index.js
+          node --check scripts/set_admin_claim.js
+
       - name: Resolve Flutter dependencies
         run: flutter pub get
 
