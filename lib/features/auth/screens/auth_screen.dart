@@ -16,12 +16,18 @@ class _AuthScreenState extends State<AuthScreen> {
   Future<void> _signInWithGoogle() async {
     setState(() { _busy = true; _error = null; });
     try {
-      final googleUser = await GoogleSignIn(scopes: const ['email']).signIn();
+      final googleUser = await GoogleSignIn(
+        serverClientId: '906788470859-a57l23o6b4n3j40e6f1h2vkl4eafmbda.apps.googleusercontent.com',
+        scopes: const ['email'],
+      ).signIn();
       if (googleUser == null) {
         if (mounted) setState(() => _busy = false);
         return;
       }
       final googleAuth = await googleUser.authentication;
+      if (googleAuth.idToken == null) {
+        throw StateError('Google kimlik belirteci alınamadı. Firebase SHA-1/SHA-256 ve OAuth istemci ayarlarını kontrol edin.');
+      }
       final credential = GoogleAuthProvider.credential(
         accessToken: googleAuth.accessToken,
         idToken: googleAuth.idToken,
@@ -31,7 +37,7 @@ class _AuthScreenState extends State<AuthScreen> {
       if (mounted) setState(() => _error = e.message ?? 'Google ile giriş yapılamadı.');
     } catch (e) {
       if (mounted) setState(() => _error =
-        'Google girişi başarısız. Firebase Google sağlayıcısı ve SHA-1 ayarlarını kontrol edin.');
+        e is StateError ? e.message : 'Google girişi başarısız. Firebase Google sağlayıcısı ve SHA-1/SHA-256 ayarlarını kontrol edin.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
