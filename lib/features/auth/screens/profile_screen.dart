@@ -46,11 +46,13 @@ class ProfileScreen extends StatelessWidget {
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
           final data = snapshot.data!.data() ?? {};
           final name = data['displayName'] as String? ?? user.displayName ?? 'Yt Mutual Üyesi';
+          final photoUrl = data['photoUrl'] as String? ?? user.photoURL ?? '';
           final points = (data['points'] as num?)?.toInt() ?? 0;
           return ListView(padding: const EdgeInsets.all(16), children: [
             Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(children: [
               CircleAvatar(radius: 38, backgroundColor: AppColors.softRed,
-                child: Text(name.isEmpty ? 'Y' : name[0].toUpperCase(),
+                backgroundImage: photoUrl.startsWith('https://') ? NetworkImage(photoUrl) : null,
+                child: photoUrl.startsWith('https://') ? null : Text(name.isEmpty ? 'Y' : name[0].toUpperCase(),
                   style: const TextStyle(color: AppColors.primaryRed, fontSize: 28))),
               const SizedBox(height: 10),
               Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
