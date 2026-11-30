@@ -100,11 +100,57 @@ jobs:
           node --check functions/index.js
           node --check scripts/set_admin_claim.js
 
+      - name: Configure Android signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/ytmutual-upload.jks
+            cat > android/key.properties <<EOF
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=app/ytmutual-upload.jks
+          EOF
+            echo "Configured stable upload keystore."
+          else
+            echo "::warning::No Android signing secrets found. This APK uses a temporary CI debug key; Google sign-in will not match the registered Firebase SHA-1."
+          fi
+
       - name: Resolve Flutter dependencies
         run: flutter pub get
 
       - name: Build release APK
         run: flutter build apk --release
+
+      - name: Check APK signing certificate
+        shell: bash
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          ACTUAL=$("$APKSIGNER" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-1 digest: //p' | head -n 1 | tr -d ':[:space:]' | tr '[:lower:]' '[:upper:]')
+          EXPECTED=$(python3 - <<'PY'
+          import json
+          with open("android/app/google-services.json", encoding="utf-8") as f:
+              data = json.load(f)
+          for client in data.get("client", []):
+              for oauth in client.get("oauth_client", []):
+                  android = oauth.get("android_info", {})
+                  if oauth.get("client_type") == 1 and android.get("package_name") == "com.mycompany.ytmutual":
+                      print(android.get("certificate_hash", "").replace(":", "").upper())
+                      raise SystemExit
+          PY
+          )
+          echo "APK SHA-1: $ACTUAL"
+          echo "Firebase SHA-1: $EXPECTED"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::warning::APK signing certificate does not match the Android OAuth certificate in google-services.json. Google sign-in may fail on device."
+          fi
+
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
