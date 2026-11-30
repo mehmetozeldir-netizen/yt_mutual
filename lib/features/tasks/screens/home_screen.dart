@@ -1,181 +1,127 @@
-import 'dart:async';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../core/constants/app_colors.dart';
 
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends StatelessWidget {
   final String ownerUid;
   final String taskType;
   final bool isActive;
   const HomeScreen({super.key, required this.ownerUid, this.taskType = 'İzle', this.isActive = true});
 
-  @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
+  String get _heading => switch (taskType) {
+    'Abone Ol' => 'İçerik üreticilerini keşfet',
+    'Beğen' => 'Topluluk videolarını keşfet',
+    _ => 'Videoları keşfet',
+  };
 
-class _HomeScreenState extends State<HomeScreen> {
-  static const int _duration = 64;
-  int _seconds = _duration;
-  Timer? _timer;
+  String get _description => switch (taskType) {
+    'Abone Ol' => 'Yeni kanalları ve üreticileri incele. Kanalı kendin değerlendirmek için YouTube’da aç.',
+    'Beğen' => 'Toplulukta paylaşılan videoları keşfet ve içerik hakkında kendi kararını ver.',
+    _ => 'Yönetici onayından geçmiş gerçek YouTube içeriklerini keşfet.',
+  };
 
-  @override
-  void initState() {
-    super.initState();
-    if (widget.isActive) _startTimer();
-  }
-
-  @override
-  void didUpdateWidget(covariant HomeScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.isActive && !oldWidget.isActive) {
-      setState(() => _seconds = _duration);
-      _startTimer();
-    } else if (!widget.isActive && oldWidget.isActive) {
-      _timer?.cancel();
+  Future<void> _openVideo(BuildContext context, String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null || !uri.hasScheme || !{'youtube.com','www.youtube.com','m.youtube.com','youtu.be','www.youtu.be'}.contains(uri.host.toLowerCase())) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Geçersiz YouTube bağlantısı.')));
+      return;
+    }
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('YouTube bağlantısı açılamadı.')));
     }
   }
 
   @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  void _startTimer() {
-    _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) return;
-      if (_seconds <= 1) {
-        timer.cancel();
-        setState(() => _seconds = 0);
-      } else {
-        setState(() => _seconds--);
-      }
-    });
-  }
-
-  void _changeTask() {
-    _timer?.cancel();
-    setState(() => _seconds = _duration);
-    _startTimer();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${widget.taskType} bölümü için yeni içerik aranıyor.')),
-    );
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final taskIcon = widget.taskType == 'Abone Ol'
-        ? Icons.video_library_outlined
-        : widget.taskType == 'Beğen'
-            ? Icons.thumb_up_alt_outlined
-            : Icons.play_circle_outline;
-
+    final query = FirebaseFirestore.instance.collection('campaigns')
+      .where('status', isEqualTo: 'active').limit(60);
     return ColoredBox(
       color: Colors.white,
       child: SafeArea(
         top: false,
-        child: Column(
-          children: [
-            Expanded(
-              flex: 10,
-              child: Center(
-                child: AspectRatio(
-                  aspectRatio: 1.12,
-                  child: Container(
-                    width: double.infinity,
-                    color: Colors.black,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Icon(taskIcon, color: Colors.white24, size: 58),
-                        Positioned(
-                          bottom: 12,
-                          left: 12,
-                          right: 12,
-                          child: Text(
-                            widget.taskType == 'İzle'
-                                ? 'Video oynatıcı alanı'
-                                : widget.taskType == 'Abone Ol'
-                                    ? 'Kanal keşif alanı'
-                                    : 'İçerik keşif alanı',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: Colors.white54, fontSize: 12),
-                          ),
-                        ),
+        child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: query.snapshots(),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) return const Center(child: Text('İçerikler yüklenemedi. İnternet bağlantını kontrol et.'));
+            if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+            final docs = [...snapshot.data!.docs]
+              ..sort((a,b) {
+                final ad = a.data()['createdAt'];
+                final bd = b.data()['createdAt'];
+                if (ad is Timestamp && bd is Timestamp) return bd.compareTo(ad);
+                return 0;
+              });
+            if (docs.isEmpty) {
+              return Center(child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.video_library_outlined, color: AppColors.primaryRed, size: 58),
+                  const SizedBox(height: 12),
+                  Text(_heading, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  const Text('Şu anda yayınlanmış içerik bulunmuyor. Daha sonra tekrar kontrol et.',
+                    textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
+                ]),
+              ));
+            }
+            return CustomScrollView(slivers: [
+              SliverToBoxAdapter(child: Padding(
+                padding: const EdgeInsets.fromLTRB(16,16,16,10),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(_heading, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 5),
+                  Text(_description, style: const TextStyle(color: Colors.black54, height: 1.35)),
+                ]),
+              )),
+              SliverList(delegate: SliverChildBuilderDelegate((context,index) {
+                final data = docs[index].data();
+                final videoId = data['videoId'] as String? ?? '';
+                final url = data['youtubeUrl'] as String? ?? '';
+                final title = data['title'] as String? ?? 'YouTube içeriği';
+                final description = data['description'] as String? ?? '';
+                return Card(
+                  margin: const EdgeInsets.fromLTRB(14,6,14,8),
+                  clipBehavior: Clip.antiAlias,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: const BorderSide(color: AppColors.borderLight),
+                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    if (RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(videoId))
+                      AspectRatio(aspectRatio: 16/9, child: Image.network(
+                        'https://img.youtube.com/vi/$videoId/hqdefault.jpg',
+                        fit: BoxFit.cover,
+                        errorBuilder: (_,__,___) => const ColoredBox(color: Color(0xFFF1F1F1),
+                          child: Center(child: Icon(Icons.play_circle_outline, size: 48))),
+                      )),
+                    Padding(padding: const EdgeInsets.fromLTRB(14,12,14,14), child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                        if (description.isNotEmpty) ...[
+                          const SizedBox(height: 5),
+                          Text(description, maxLines: 3, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.black54)),
+                        ],
+                        const SizedBox(height: 10),
+                        SizedBox(width: double.infinity, child: FilledButton.icon(
+                          style: FilledButton.styleFrom(backgroundColor: AppColors.primaryRed),
+                          onPressed: url.isEmpty ? null : () => _openVideo(context,url),
+                          icon: const Icon(Icons.open_in_new),
+                          label: const Text('YouTube’da aç'),
+                        )),
                       ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 18, 24, 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const _Metric(icon: Icons.favorite, value: '48', label: 'Puan'),
-                  _Metric(icon: Icons.timer_outlined, value: '$_seconds', label: 'Saniye'),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
-              child: SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: _changeTask,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF0A0A0A),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: const StadiumBorder(),
-                  ),
-                  child: const Text('Değiştir', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10, top: 2),
-              child: Text(
-                _seconds == 0 ? 'Süre tamamlandı' : 'Görev süresi: $_seconds saniye',
-                style: const TextStyle(color: Color(0xFF888888), fontSize: 12),
-              ),
-            ),
-          ],
+                    )),
+                  ]),
+                );
+              }, childCount: docs.length)),
+              const SliverToBoxAdapter(child: SizedBox(height: 24)),
+            ]);
+          },
         ),
       ),
     );
   }
-}
-
-class _Metric extends StatelessWidget {
-  final IconData icon;
-  final String value;
-  final String label;
-  const _Metric({required this.icon, required this.value, required this.label});
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Container(
-        width: 46,
-        height: 46,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Colors.white,
-          border: Border.all(color: const Color(0xFFE2E2E2)),
-        ),
-        child: Icon(icon, color: Colors.black, size: 22),
-      ),
-      const SizedBox(width: 10),
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(value, style: const TextStyle(color: Color(0xFF171717), fontSize: 25, height: 1, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 3),
-          Text(label, style: const TextStyle(color: Color(0xFF888888), fontSize: 12)),
-        ],
-      ),
-    ],
-  );
 }
