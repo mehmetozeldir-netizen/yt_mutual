@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'core/constants/app_colors.dart';
 import 'features/auth/screens/auth_screen.dart';
 import 'features/auth/screens/profile_screen.dart';
+import 'features/notifications/screens/notification_screen.dart';
 import 'features/tasks/screens/create_task_screen.dart';
 import 'features/tasks/screens/home_screen.dart';
 import 'features/tasks/screens/my_campaigns_screen.dart';
@@ -104,6 +105,14 @@ class MainShellScreen extends StatefulWidget {
 class _MainShellScreenState extends State<MainShellScreen> {
   int _index = 0;
   bool _automatic = false;
+
+  void _openNotifications() => Navigator.of(context).push(MaterialPageRoute(
+    builder: (_) => NotificationScreen(uid: widget.user.uid),
+  ));
+
+  void _openProfile() => Navigator.of(context).push(MaterialPageRoute(
+    builder: (_) => ProfileScreen(user: widget.user),
+  ));
 
   Future<void> _openCreate() async {
     await Navigator.of(context).push(
@@ -246,31 +255,16 @@ class _MainShellScreenState extends State<MainShellScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 20),
                     child: Row(
                       children: [
-                        const Text('Otomatik', style: TextStyle(color: Color(0xFF777777), fontSize: 14)),
-                        const SizedBox(width: 8),
-                        Switch.adaptive(
-                          value: _automatic,
-                          activeColor: const Color(0xFFE53935),
-                          onChanged: (value) => setState(() => _automatic = value),
-                        ),
-                        const Spacer(),
+                        const Expanded(child: Text('İçerik keşfi', style: TextStyle(color: Color(0xFF777777), fontSize: 14))),
                         IconButton(
-                          tooltip: 'Bildir / şikayet et',
-                          onPressed: () => _showInfo('Bildirim', 'Uygunsuz içerikleri destek ekibine bildirebilirsin.'),
-                          icon: const SizedBox(
-                            width: 28,
-                            height: 28,
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                Icon(Icons.hexagon_outlined, color: Color(0xFF777777), size: 27),
-                                Padding(
-                                  padding: EdgeInsets.only(top: 1),
-                                  child: Text('!', style: TextStyle(color: Color(0xFF777777), fontSize: 14, fontWeight: FontWeight.bold)),
-                                ),
-                              ],
-                            ),
-                          ),
+                          tooltip: 'Bildirimler',
+                          onPressed: _openNotifications,
+                          icon: const Icon(Icons.notifications_none, color: Color(0xFF777777), size: 26),
+                        ),
+                        IconButton(
+                          tooltip: 'Profilim',
+                          onPressed: _openProfile,
+                          icon: const Icon(Icons.account_circle_outlined, color: Color(0xFF777777), size: 27),
                         ),
                         const SizedBox(width: 4),
                       ],
@@ -305,6 +299,8 @@ class _MainShellScreenState extends State<MainShellScreen> {
                 child: ListView(
                   padding: EdgeInsets.zero,
                   children: [
+                    _DrawerEntry(icon: Icons.account_circle_outlined, title: 'Profilim', onTap: () { Navigator.pop(context); _openProfile(); }),
+                    _DrawerEntry(icon: Icons.notifications_none, title: 'Bildirimler', onTap: () { Navigator.pop(context); _openNotifications(); }),
                     _DrawerEntry(icon: Icons.add_card, title: 'Puan satın al', onTap: () { Navigator.pop(context); _menuAction('Puan satın al'); }),
                     _DrawerEntry(icon: Icons.workspace_premium, title: 'VIP üye ol', onTap: () { Navigator.pop(context); _menuAction('VIP üye ol'); }),
                     _DrawerEntry(icon: Icons.casino_outlined, title: 'Salla kazan', onTap: () { Navigator.pop(context); _menuAction('Salla kazan'); }),
