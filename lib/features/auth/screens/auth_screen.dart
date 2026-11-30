@@ -37,7 +37,7 @@ class _AuthScreenState extends State<AuthScreen> {
       if (mounted) setState(() => _error = e.message ?? 'Google ile giriş yapılamadı.');
     } catch (e) {
       if (mounted) setState(() => _error =
-        e is StateError ? e.message : 'Google girişi başarısız. Firebase Google sağlayıcısı ve SHA-1/SHA-256 ayarlarını kontrol edin.');
+        e is StateError ? e.message.toString() : 'Google girişi başarısız. Firebase Google sağlayıcısı ve SHA-1/SHA-256 ayarlarını kontrol edin.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
