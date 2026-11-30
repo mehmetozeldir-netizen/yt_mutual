@@ -46,6 +46,7 @@ class AuthGate extends StatelessWidget {
         'uid': user.uid,
         'email': user.email ?? '',
         'displayName': user.displayName ?? 'Yt Mutual Üyesi',
+        'photoUrl': user.photoURL ?? '',
         'points': 0,
         'createdAt': FieldValue.serverTimestamp(),
       });
